@@ -34,7 +34,8 @@ let state = {
     knnK: 5,
     knnMetric: 'cosine',
     knnWeights: 'uniform',
-    lastMetrics: null
+    lastMetrics: null,
+    productSource: null
 };
 
 // Chart.js Instances
@@ -71,7 +72,9 @@ function isValidShopeeProductInput(value) {
 
 // Initialize on page load
 document.addEventListener("DOMContentLoaded", () => {
-    switchTab('landing');
+    const allowedTabs = ['landing', 'dashboard', 'comparison', 'dataset', 'scraper', 'report'];
+    const requestedTab = new URLSearchParams(window.location.search).get("tab");
+    switchTab(allowedTabs.includes(requestedTab) ? requestedTab : 'dashboard');
     initializeDateRangeInputs();
     loadDataset();
     
@@ -165,6 +168,8 @@ function loadDataset() {
         .then(data => {
             state.reviews = data.reviews || [];
             state.stats = data.stats || state.stats;
+            state.productSource = data.product_source || state.productSource;
+            updateProductSourceUI();
             
             // Update Dashboard UI Stats
             document.getElementById("stat-total-reviews").innerText = state.stats.total_reviews.toLocaleString();
@@ -201,6 +206,28 @@ function loadDataset() {
         .catch(err => {
             console.error("API error loading dataset:", err);
         });
+}
+
+function formatProductSource(source) {
+    if (!source) return "Sumber data belum tersedia.";
+    const productName = source.product_name || "produk yang dianalisis";
+    const sourceType = source.source_type || "Dataset";
+    const ids = source.shop_id && source.item_id ? ` | shop_id ${source.shop_id}, item_id ${source.item_id}` : "";
+    const url = source.source_url ? ` | ${shortenText(source.source_url, 90)}` : "";
+    return `Sumber data: ${sourceType} - ${productName}${ids}${url}`;
+}
+
+function shortenText(value, maxLength = 120) {
+    const text = String(value || "");
+    if (text.length <= maxLength) return text;
+    return `${text.slice(0, Math.max(0, maxLength - 1))}...`;
+}
+
+function updateProductSourceUI() {
+    const el = document.getElementById("product-source-status");
+    if (el) {
+        el.innerText = formatProductSource(state.productSource);
+    }
 }
 
 function updateSplitSummaryUI() {
@@ -395,12 +422,23 @@ function runScraper() {
         return res.json();
     })
     .then(data => {
+        state.productSource = data.product_source || state.productSource;
+        updateProductSourceUI();
         logToScraper(`[Sistem] Scraping berhasil! Mengimpor ${data.total_reviews} ulasan mentah.`);
+        if (state.productSource) {
+            logToScraper(`[Produk] ${formatProductSource(state.productSource)}`);
+        }
         logToScraper(`[NLP] Memicu pipa preprocessing teks...`);
         logToScraper(`[Model] Melatih model Naive Bayes & KNN pada dataset terbaru...`);
+        if (data.explanation?.summary) {
+            logToScraper(`[Kesimpulan] ${data.explanation.summary}`);
+        }
         logToScraper(`[Sistem] Penjelasan hasil telah dibuat untuk admin.`);
         syncActiveProductFromInput(url);
         renderExplanation("scraper", data.explanation);
+        if (data.metrics) {
+            updateComparisonUI(data.metrics);
+        }
         
         loadDataset();
         retrainWithParams();
@@ -453,7 +491,12 @@ function clearLogs() {
 }
 
 function renderExplanation(target, explanation) {
-    const prefix = target === "test" ? "test" : "scraper";
+    const prefixMap = {
+        test: "test",
+        comparison: "comparison",
+        scraper: "scraper"
+    };
+    const prefix = prefixMap[target] || "scraper";
     const card = document.getElementById(`${prefix}-explanation-card`);
     const title = document.getElementById(`${prefix}-explanation-title`);
     const summary = document.getElementById(`${prefix}-explanation-summary`);
@@ -515,10 +558,13 @@ function uploadCSV() {
         return res.json();
     })
     .then(data => {
+        state.productSource = data.product_source || state.productSource;
+        updateProductSourceUI();
         state.lastMetrics = data.metrics;
         if (status) {
-            status.innerText = `Berhasil: ${data.valid_rows} baris valid, ${data.invalid_rows} baris tidak valid.`;
+            status.innerText = data.explanation?.summary || `Berhasil: ${data.valid_rows} baris valid, ${data.invalid_rows} baris tidak valid.`;
         }
+        renderExplanation("scraper", data.explanation);
         updateComparisonUI(data.metrics);
         loadDataset();
         switchTab("dataset");
@@ -562,7 +608,7 @@ function retrainWithParams() {
         updateComparisonUI(data);
         updateReportUI();
         if (state.currentTab === 'scraper') {
-            renderExplanation("scraper", data.explanation);
+            renderExplanation("scraper", data.dataset_explanation || data.explanation);
         }
     })
     .catch(err => {
@@ -638,6 +684,7 @@ function updateComparisonUI(report) {
     
     const timeSpeedup = nb.inference_time_ms > 0 ? knn.inference_time_ms / nb.inference_time_ms : 0;
     document.getElementById("delta-time").innerText = `${timeSpeedup.toFixed(1)}x Faster (NB)`;
+    renderExplanation("comparison", report.explanation);
     updateReportUI();
 }
 
@@ -686,7 +733,7 @@ function updateReportUI() {
 
     const summary = document.getElementById("report-summary");
     if (summary) {
-        summary.innerText = `Evaluasi memakai ${metrics.train_count} data latih dan ${metrics.test_count} data uji setelah ${datasetInfo.duplicate_count || 0} duplikat ulasan dihapus. Split dilakukan sebelum TF-IDF; vectorizer hanya fit pada data latih dan data uji hanya transform. Model terbaik adalah ${bestModel}. Naive Bayes memperoleh F1 ${nb.f1_score.toFixed(3)}, sedangkan KNN memperoleh F1 ${knn.f1_score.toFixed(3)} pada dataset aktif.`;
+        summary.innerText = metrics.explanation?.summary || `Evaluasi memakai ${metrics.train_count} data latih dan ${metrics.test_count} data uji setelah ${datasetInfo.duplicate_count || 0} duplikat ulasan dihapus. Split dilakukan sebelum TF-IDF; vectorizer hanya fit pada data latih dan data uji hanya transform. Model terbaik adalah ${bestModel}. Naive Bayes memperoleh F1 ${nb.f1_score.toFixed(3)}, sedangkan KNN memperoleh F1 ${knn.f1_score.toFixed(3)} pada dataset aktif.`;
     }
 }
 
@@ -702,7 +749,12 @@ function resetDataset() {
             return res.json();
         })
         .then(data => {
-            alert(data.message);
+            state.productSource = data.product_source || state.productSource;
+            updateProductSourceUI();
+            alert(data.explanation?.summary || data.message);
+            if (data.metrics) {
+                updateComparisonUI(data.metrics);
+            }
             loadDataset();
             retrainWithParams();
         })
@@ -815,16 +867,21 @@ function applyFilterAndSearch() {
 
 function renderTable() {
     const tbody = document.getElementById("reviews-table-body");
+    const cardList = document.getElementById("reviews-card-list");
     const pagination = document.getElementById("table-pagination-controls");
     const entriesInfo = document.getElementById("table-entries-info");
     
     if (!tbody) return;
     tbody.innerHTML = '';
+    if (cardList) cardList.innerHTML = '';
     
     const total = state.filteredReviews.length;
     
     if (total === 0) {
         tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-on-surface-variant">Tidak ada data yang cocok dengan kriteria filter/pencarian.</td></tr>`;
+        if (cardList) {
+            cardList.innerHTML = `<div class="p-6 text-center text-on-surface-variant">Tidak ada data yang cocok dengan kriteria filter/pencarian.</div>`;
+        }
         if (pagination) pagination.innerHTML = '';
         if (entriesInfo) entriesInfo.innerText = `Menampilkan 0 sampai 0 dari 0 ulasan`;
         return;
@@ -872,6 +929,36 @@ function renderTable() {
             </td>
         `;
         tbody.appendChild(tr);
+
+        if (cardList) {
+            const card = document.createElement("article");
+            card.className = "p-4 space-y-3 bg-surface-container-lowest/40";
+            card.innerHTML = `
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="font-semibold text-on-background break-words">${escapeHTML(r.username)}</div>
+                        <div class="text-xs text-on-surface-variant">${escapeHTML(r.review_date || '-')} · Rating ${escapeHTML(r.rating)}</div>
+                    </div>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold ${tagClass}">${escapeHTML(r.sentiment)}</span>
+                </div>
+                <p class="text-sm text-on-surface-variant leading-relaxed break-words">${escapeHTML(r.comment_raw)}</p>
+                <div class="rounded-lg bg-surface-container-low p-3 text-xs text-on-surface-variant break-words">
+                    <span class="font-semibold text-on-surface">Ulasan bersih:</span> ${escapeHTML(r.comment_clean || '-')}
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div class="rounded-lg bg-primary-fixed/30 p-2">
+                        <span class="block text-on-surface-variant">Naive Bayes</span>
+                        <span class="font-semibold text-primary">${escapeHTML(r.prediksi_naive_bayes || r.sentiment)}</span>
+                    </div>
+                    <div class="rounded-lg bg-tertiary-fixed/30 p-2">
+                        <span class="block text-on-surface-variant">KNN</span>
+                        <span class="font-semibold text-tertiary">${escapeHTML(r.prediksi_knn || r.sentiment)}</span>
+                    </div>
+                </div>
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold ${subsetClass}">${escapeHTML(subset)}</span>
+            `;
+            cardList.appendChild(card);
+        }
     });
     
     // Update pagination tags

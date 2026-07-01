@@ -67,20 +67,59 @@ async function findAvailablePort(preferredPort) {
   throw new Error(`No available frontend port found from ${preferredPort} to ${preferredPort + 19}`);
 }
 
-function startBackend() {
-  const python = process.env.PYTHON || "python";
-  const probe = spawnSync(python, ["--version"], { encoding: "utf8", shell: false });
+function commandVersion(command, args = ["--version"]) {
+  const probe = spawnSync(command, args, { encoding: "utf8", shell: false });
   const probeText = `${probe.stdout || ""}${probe.stderr || ""}`.trim();
-  if (probe.error || probe.status !== 0 || !/Python\s+\d+\.\d+/i.test(probeText)) {
+  return {
+    ok: !probe.error && probe.status === 0 && /Python\s+\d+\.\d+/i.test(probeText),
+    text: probeText
+  };
+}
+
+function resolvePythonCommand() {
+  const candidates = [];
+  if (process.env.PYTHON) {
+    candidates.push({ command: process.env.PYTHON, args: ["--version"], runArgsPrefix: [] });
+  }
+  if (process.platform === "win32") {
+    candidates.push({ command: "py", args: ["-3", "--version"], runArgsPrefix: ["-3"] });
+  }
+  candidates.push(
+    { command: "python3", args: ["--version"], runArgsPrefix: [] },
+    { command: "python", args: ["--version"], runArgsPrefix: [] }
+  );
+
+  for (const candidate of candidates) {
+    const result = commandVersion(candidate.command, candidate.args);
+    if (result.ok) {
+      return candidate;
+    }
+  }
+
+  return null;
+}
+
+function startBackend() {
+  const python = resolvePythonCommand();
+  if (!python) {
     console.log("[backend] Python interpreter tidak ditemukan.");
     console.log("[backend] Install Python 3.10+ lalu jalankan: pip install -r backend/requirements.txt");
-    console.log("[backend] Setelah itu jalankan ulang npm run dev, atau set env PYTHON ke path python.exe yang benar.");
+    console.log("[backend] Setelah itu jalankan ulang npm run dev. Script akan otomatis mencoba python3, python, atau py -3.");
     return null;
   }
-  const args = ["-m", "uvicorn", "backend.main:app", "--host", HOST, "--port", String(BACKEND_PORT)];
+  const args = [
+    ...python.runArgsPrefix,
+    "-m",
+    "uvicorn",
+    "backend.main:app",
+    "--host",
+    HOST,
+    "--port",
+    String(BACKEND_PORT)
+  ];
 
-  console.log(`[backend] Starting FastAPI at http://${HOST}:${BACKEND_PORT}`);
-  const child = spawn(python, args, {
+  console.log(`[backend] Starting FastAPI at http://${HOST}:${BACKEND_PORT} using ${python.command}`);
+  const child = spawn(python.command, args, {
     cwd: ROOT_DIR,
     stdio: "inherit",
     shell: false
@@ -131,6 +170,7 @@ function openBrowser(url) {
 
 async function main() {
   let backendProcess = null;
+  let frontendProcess = null;
   const backendAlreadyRunning = await isPortOpen(BACKEND_PORT);
 
   if (backendAlreadyRunning) {
@@ -139,26 +179,36 @@ async function main() {
     backendProcess = startBackend();
   }
 
-  const frontendPort = await findAvailablePort(FRONTEND_PORT);
-  if (frontendPort !== FRONTEND_PORT) {
-    console.log(`[frontend] Port ${FRONTEND_PORT} is busy, using ${frontendPort} instead.`);
+  const frontendAlreadyRunning = await isPortOpen(FRONTEND_PORT);
+  let frontendPort = FRONTEND_PORT;
+  if (frontendAlreadyRunning) {
+    console.log(`[frontend] Reusing existing server at http://${HOST}:${FRONTEND_PORT}`);
+  } else {
+    frontendPort = await findAvailablePort(FRONTEND_PORT);
+    if (frontendPort !== FRONTEND_PORT) {
+      console.log(`[frontend] Port ${FRONTEND_PORT} is busy, using ${frontendPort} instead.`);
+    }
+    frontendProcess = startFrontendServer(frontendPort);
   }
 
-  const frontendProcess = startFrontendServer(frontendPort);
-  const ready = backendProcess === null ? false : await waitForBackend();
-  if (backendProcess === null) {
+  const backendReady = backendAlreadyRunning || (backendProcess !== null && await waitForBackend());
+  if (!backendReady) {
     console.log("[backend] API tidak berjalan. Fitur scraper, upload, training, dan prediksi membutuhkan FastAPI di port 8000.");
-  } else if (!ready) {
-    console.log("[backend] Still booting. The app may need a little longer before data loads.");
   }
 
   const url = `http://${HOST}:${frontendPort}`;
-  await waitForFrontend(frontendPort);
+  if (!frontendAlreadyRunning) {
+    await waitForFrontend(frontendPort);
+  }
   openBrowser(url);
+  console.log(`[dev] Frontend: ${url}`);
+  console.log(`[dev] Backend:  http://${HOST}:${BACKEND_PORT}`);
   console.log("[dev] Press Ctrl+C to stop the dev server.");
 
   const shutdown = () => {
-    frontendProcess.kill();
+    if (frontendProcess) {
+      frontendProcess.kill();
+    }
     if (backendProcess) {
       backendProcess.kill();
     }

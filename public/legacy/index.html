@@ -68,7 +68,7 @@
                     "borderRadius": {
                         "DEFAULT": "0.25rem",
                         "lg": "0.5rem",
-                        "xl": "0.75rem",
+                        "xl": "0.5rem",
                         "full": "9999px"
                     },
                     "spacing": {
@@ -93,9 +93,9 @@
                     },
                     "fontSize": {
                         "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
-                        "data-mono": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "500" }],
-                        "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
-                        "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+                        "data-mono": ["14px", { "lineHeight": "20px", "letterSpacing": "0", "fontWeight": "500" }],
+                        "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "0", "fontWeight": "700" }],
+                        "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "0", "fontWeight": "700" }],
                         "label-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
                         "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }],
                         "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }]
@@ -111,6 +111,7 @@
             -webkit-backdrop-filter: blur(20px);
             border: 1px solid rgba(63, 81, 181, 0.1);
             transition: all 0.3s ease;
+            min-width: 0;
         }
         .glass-card:hover {
             box-shadow: 0 10px 25px -5px rgba(63, 81, 181, 0.1);
@@ -134,6 +135,7 @@
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
             border: 1px solid rgba(63, 81, 181, 0.1);
+            min-width: 0;
         }
         .glass-hover:hover {
             box-shadow: 0 10px 30px -10px rgba(63, 81, 181, 0.1);
@@ -144,6 +146,87 @@
             box-shadow: 0 10px 25px -5px rgba(63, 81, 181, 0.1);
             transform: translateY(-2px);
             transition: all 0.3s ease;
+        }
+        #scraper-explanation-card,
+        #comparison-explanation-card,
+        #test-explanation-card {
+            max-width: 100%;
+            overflow: hidden;
+        }
+        #scraper-explanation-card p,
+        #scraper-explanation-card li,
+        #comparison-explanation-card p,
+        #comparison-explanation-card li,
+        #test-explanation-card p,
+        #test-explanation-card li,
+        #product-source-status,
+        #scraper-logs div {
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            hyphens: auto;
+        }
+        #scraper-explanation-card .space-y-2,
+        #comparison-explanation-card .space-y-2,
+        #test-explanation-card .space-y-2 {
+            min-width: 0;
+        }
+        .tab-content {
+            min-width: 0;
+        }
+        .responsive-table {
+            max-width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .metric-card {
+            min-height: 168px;
+        }
+        .matrix-wrap {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .matrix-wrap table {
+            min-width: 420px;
+        }
+        .filter-scroll {
+            max-width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .filter-scroll::-webkit-scrollbar {
+            display: none;
+        }
+        .filter-scroll > * {
+            flex-shrink: 0;
+        }
+        .content-wrap,
+        .content-wrap * {
+            min-width: 0;
+        }
+        @media (max-width: 767px) {
+            .mobile-compact-card {
+                padding: 16px;
+            }
+            .filter-scroll {
+                gap: 4px;
+                justify-content: space-between;
+            }
+            .filter-scroll button {
+                padding-left: 10px;
+                padding-right: 10px;
+                white-space: nowrap;
+            }
+            .mobile-stack-actions {
+                width: 100%;
+                justify-content: stretch;
+            }
+            .mobile-stack-actions > button,
+            .mobile-stack-actions > a {
+                flex: 1 1 auto;
+            }
         }
     </style>
 </head>
@@ -165,27 +248,27 @@
         <nav class="flex-1 flex flex-col space-y-2">
             <button onclick="switchTab('landing')" id="nav-landing" class="flex w-full items-center px-4 py-3 text-on-surface-variant hover:bg-surface-container-high rounded-lg hover:bg-primary/5 transition-all duration-200 font-body-md text-body-md">
                 <span class="material-symbols-outlined mr-3">home</span>
-                <span>Halaman Utama</span>
+                <span class="text-left leading-snug">Halaman Utama</span>
             </button>
             <button onclick="switchTab('dashboard')" id="nav-dashboard" class="flex w-full items-center px-4 py-3 text-on-surface-variant hover:bg-surface-container-high rounded-lg hover:bg-primary/5 transition-all duration-200 font-body-md text-body-md">
                 <span class="material-symbols-outlined mr-3">dashboard</span>
-                <span>Dasbor Analisis</span>
+                <span class="text-left leading-snug">Dasbor Analisis</span>
             </button>
             <button onclick="switchTab('comparison')" id="nav-comparison" class="flex w-full items-center px-4 py-3 text-on-surface-variant hover:bg-surface-container-high rounded-lg hover:bg-primary/5 transition-all duration-200 font-body-md text-body-md">
                 <span class="material-symbols-outlined mr-3">compare_arrows</span>
-                <span>Perbandingan Model</span>
+                <span class="text-left leading-snug">Perbandingan Model</span>
             </button>
             <button onclick="switchTab('dataset')" id="nav-dataset" class="flex w-full items-center px-4 py-3 text-on-surface-variant hover:bg-surface-container-high rounded-lg hover:bg-primary/5 transition-all duration-200 font-body-md text-body-md">
                 <span class="material-symbols-outlined mr-3">table_view</span>
-                <span>Tinjauan Dataset</span>
+                <span class="text-left leading-snug">Tinjauan Dataset</span>
             </button>
             <button onclick="switchTab('scraper')" id="nav-scraper" class="flex w-full items-center px-4 py-3 text-on-surface-variant hover:bg-surface-container-high rounded-lg hover:bg-primary/5 transition-all duration-200 font-body-md text-body-md">
                 <span class="material-symbols-outlined mr-3">cloud_download</span>
-                <span>Scraper, Upload & Uji</span>
+                <span class="text-left leading-snug">Scraper, Upload & Uji</span>
             </button>
             <button onclick="switchTab('report')" id="nav-report" class="flex w-full items-center px-4 py-3 text-on-surface-variant hover:bg-surface-container-high rounded-lg hover:bg-primary/5 transition-all duration-200 font-body-md text-body-md">
                 <span class="material-symbols-outlined mr-3">description</span>
-                <span>Laporan</span>
+                <span class="text-left leading-snug">Laporan</span>
             </button>
         </nav>
         <div class="mt-auto pt-md border-t border-primary/10 flex flex-col space-y-2">
@@ -205,22 +288,22 @@
     </aside>
 
     <!-- Top Navigation Bar -->
-    <header class="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-lg h-16 bg-surface/80 backdrop-blur-xl border-b border-primary/10 shadow-sm md:pl-72">
-        <div class="font-headline-md text-headline-md font-bold text-primary flex items-center gap-2">
+    <header class="fixed top-0 left-0 w-full z-50 flex justify-between items-center px-4 md:px-lg h-16 bg-surface/90 backdrop-blur-xl border-b border-primary/10 shadow-sm md:pl-72">
+        <div class="font-headline-md text-base md:text-headline-md font-bold text-primary flex items-center gap-2 min-w-0">
             <button onclick="toggleMobileMenu()" class="md:hidden p-1 rounded hover:bg-primary/5">
                 <span class="material-symbols-outlined">menu</span>
             </button>
-            <span>Analisis Hanasui</span>
+            <span class="truncate">Analisis Hanasui</span>
         </div>
         <div class="flex items-center gap-4">
             <div class="hidden md:flex items-center bg-surface-container-high rounded-full px-4 py-1.5 border border-outline-variant/30">
                 <span class="material-symbols-outlined text-on-surface-variant text-sm mr-2">search</span>
                 <input id="global-search" oninput="triggerGlobalSearch()" class="bg-transparent border-none outline-none text-sm text-on-surface placeholder-on-surface-variant w-48 font-data-mono p-0 focus:ring-0" placeholder="Cari ulasan..." type="text">
             </div>
-            <button onclick="alert('Tidak ada notifikasi baru')" class="text-on-surface-variant hover:text-primary transition-colors duration-200 rounded-full p-1.5 hover:bg-primary/5">
+            <button onclick="alert('Tidak ada notifikasi baru')" class="hidden sm:inline-flex text-on-surface-variant hover:text-primary transition-colors duration-200 rounded-full p-1.5 hover:bg-primary/5">
                 <span class="material-symbols-outlined">notifications</span>
             </button>
-            <div class="w-8 h-8 rounded-full bg-primary-fixed overflow-hidden border border-primary/20">
+            <div class="hidden sm:block w-8 h-8 rounded-full bg-primary-fixed overflow-hidden border border-primary/20">
                 <img alt="Profil Eksekutif" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBCgkiaWm17f8SgeG7x8-EpZgvA0Vzph-LlJ8wPYZcZ8Pe1XKIKXrKTk4tQ7kdj9_RYMPBsqn5-oZnVZevjdxRDwiP0HeAFMCQthyxAGeylhaa3ItR1U4zRPvaQnNdnbS1P0Yc3pIeOjbFjWstPkwT70MfHJV4bm0CRmZUL8K2ORGGWX9w8rEJvqekHXqDKmLDy06KhpL87n_-abOMIrKXfApPq1LqP8H9QBe-cZ4esi5aMqtZgVOo">
             </div>
         </div>
@@ -257,15 +340,11 @@
     </div>
 
     <!-- Main Canvas Content Area -->
-    <main class="flex-grow pt-24 pb-12 px-margin-mobile md:px-margin-desktop md:ml-64 w-full overflow-y-auto">
+    <main class="flex-grow pt-24 pb-12 px-margin-mobile md:px-margin-desktop md:ml-64 w-full min-w-0 overflow-y-auto overflow-x-hidden">
         <div class="max-w-7xl mx-auto space-y-gutter">
 
             <!-- TAB 1: HALAMAN UTAMA -->
             <section id="tab-landing" class="tab-content py-8 flex flex-col items-center justify-center min-h-[75vh] relative">
-                <div class="absolute inset-0 z-0 opacity-30 pointer-events-none flex justify-center items-center overflow-hidden">
-                    <div class="w-[600px] h-[600px] bg-secondary-container rounded-full blur-[120px] absolute -top-[100px] -right-[100px]"></div>
-                    <div class="w-[500px] h-[500px] bg-tertiary-container rounded-full blur-[100px] absolute -bottom-[50px] -left-[50px]"></div>
-                </div>
                 <div class="z-10 max-w-4xl text-center space-y-md relative">
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container border border-outline-variant/30 mb-sm">
                         <span class="material-symbols-outlined text-primary text-[18px]">auto_awesome</span>
@@ -326,16 +405,16 @@
                         <h2 class="font-display-lg-mobile md:font-display-lg text-display-lg-mobile md:text-display-lg text-on-background">Ringkasan Dasbor</h2>
                         <p class="font-body-lg text-body-lg text-on-surface-variant mt-2">Analisis sentimen ulasan produk Hanasui (Data hasil scraping Shopee).</p>
                     </div>
-                    <div class="bg-surface-container-highest rounded-full px-5 py-2 flex items-center gap-2 shadow-inner">
+                    <div class="bg-surface-container-highest rounded-lg px-4 py-2 flex items-center gap-2 shadow-inner max-w-full">
                         <span class="material-symbols-outlined text-primary text-[18px]">verified</span>
-                        <span class="text-primary font-label-sm text-label-sm font-semibold">Objek: Hanasui ToneUp Cream</span>
+                        <span class="text-primary font-label-sm text-label-sm font-semibold truncate">Objek: Hanasui ToneUp Cream</span>
                     </div>
                 </div>
 
                 <!-- Bento Metrics Grid -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter">
                     <!-- Metric 1: Total Ulasan -->
-                    <div class="glass-card rounded-xl p-md flex flex-col justify-between h-40">
+                    <div class="glass-card rounded-xl p-md flex flex-col justify-between metric-card mobile-compact-card">
                         <div class="flex justify-between items-start">
                             <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Total Ulasan</span>
                             <span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">shopping_bag</span>
@@ -349,7 +428,7 @@
                         </div>
                     </div>
                     <!-- Metric 2: Rata-rata Rating -->
-                    <div class="glass-card rounded-xl p-md flex flex-col justify-between h-40">
+                    <div class="glass-card rounded-xl p-md flex flex-col justify-between metric-card mobile-compact-card">
                         <div class="flex justify-between items-start">
                             <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Rata-rata Rating</span>
                             <span class="material-symbols-outlined text-tertiary" style="font-variation-settings: 'FILL' 1;">star</span>
@@ -366,13 +445,13 @@
                         </div>
                     </div>
                     <!-- Metric 3: Rasio Sentimen -->
-                    <div class="glass-card rounded-xl p-md flex flex-col justify-between h-40">
+                    <div class="glass-card rounded-xl p-md flex flex-col justify-between metric-card mobile-compact-card">
                         <div class="flex justify-between items-start">
                             <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Rasio Sentimen</span>
                             <span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">pie_chart</span>
                         </div>
                         <div class="w-full">
-                            <div class="flex justify-between mb-2 font-data-mono text-data-mono">
+                            <div class="flex flex-wrap justify-between gap-2 mb-2 font-data-mono text-data-mono">
                                 <span id="stat-pos-pct" class="text-tertiary">Positif: 78%</span>
                                 <span id="stat-neg-pct" class="text-secondary">Negatif: 22%</span>
                             </div>
@@ -426,8 +505,7 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-md">
                     <!-- Kartu Naive Bayes -->
-                    <div class="glass-card rounded-xl p-md flex flex-col relative overflow-hidden group">
-                        <div class="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-bl-full -mr-10 -mt-10 transition-transform group-hover:scale-110"></div>
+                    <div class="glass-card rounded-xl p-md flex flex-col relative overflow-hidden group mobile-compact-card">
                         <div class="flex justify-between items-start mb-6">
                             <div>
                                 <h3 class="font-headline-md text-headline-md text-primary mb-1">Naive Bayes</h3>
@@ -458,8 +536,7 @@
                     </div>
 
                     <!-- Kartu KNN -->
-                    <div class="glass-card rounded-xl p-md flex flex-col relative overflow-hidden group">
-                        <div class="absolute top-0 right-0 w-32 h-32 bg-tertiary/5 rounded-bl-full -mr-10 -mt-10 transition-transform group-hover:scale-110"></div>
+                    <div class="glass-card rounded-xl p-md flex flex-col relative overflow-hidden group mobile-compact-card">
                         <div class="flex justify-between items-start mb-6">
                             <div>
                                 <h3 class="font-headline-md text-headline-md text-tertiary mb-1">K-Nearest Neighbors</h3>
@@ -494,9 +571,9 @@
                 <h3 class="font-headline-md text-headline-md text-on-surface mt-10 mb-6 border-b border-outline-variant pb-2">Confusion Matrix</h3>
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-md">
                     <!-- Matrix Naive Bayes -->
-                    <div class="glass-card rounded-xl p-md flex flex-col items-center">
+                    <div class="glass-card rounded-xl p-md flex flex-col items-center mobile-compact-card">
                         <h4 class="font-body-lg text-body-lg font-medium text-primary mb-6 text-center">Confusion Matrix Naive Bayes</h4>
-                        <div class="relative p-6">
+                        <div class="matrix-wrap relative p-6">
                             <!-- Label Sumbu -->
                             <div class="absolute left-0 top-1/2 -translate-y-1/2 -rotate-90 font-label-sm text-label-sm text-on-surface-variant tracking-widest uppercase">Aktual</div>
                             <div class="absolute bottom-0 left-1/2 -translate-x-1/2 font-label-sm text-label-sm text-on-surface-variant tracking-widest uppercase">Prediksi</div>
@@ -533,9 +610,9 @@
                     </div>
 
                     <!-- Matrix KNN -->
-                    <div class="glass-card rounded-xl p-md flex flex-col items-center">
+                    <div class="glass-card rounded-xl p-md flex flex-col items-center mobile-compact-card">
                         <h4 class="font-body-lg text-body-lg font-medium text-tertiary mb-6 text-center">Confusion Matrix KNN</h4>
-                        <div class="relative p-6">
+                        <div class="matrix-wrap relative p-6">
                             <!-- Label Sumbu -->
                             <div class="absolute left-0 top-1/2 -translate-y-1/2 -rotate-90 font-label-sm text-label-sm text-on-surface-variant tracking-widest uppercase">Aktual</div>
                             <div class="absolute bottom-0 left-1/2 -translate-x-1/2 font-label-sm text-label-sm text-on-surface-variant tracking-widest uppercase">Prediksi</div>
@@ -577,8 +654,8 @@
                     <div class="p-6 bg-primary-fixed/20 border-b border-primary/10">
                         <h3 class="font-headline-md text-headline-md text-on-surface">Ringkasan Performa (Latih/Uji Split)</h3>
                     </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
+                    <div class="responsive-table">
+                        <table class="w-full min-w-[720px] text-left border-collapse">
                             <thead>
                                 <tr class="bg-surface-container-low font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">
                                     <th class="p-4 font-semibold border-b border-surface-container-high">Metrik Evaluasi</th>
@@ -622,16 +699,27 @@
                         </table>
                     </div>
                 </div>
+
+                <div id="comparison-explanation-card" class="hidden mt-6 bg-primary-fixed/20 border border-primary/10 rounded-lg p-4">
+                    <div class="flex items-start gap-3">
+                        <span class="material-symbols-outlined text-primary text-[24px]">summarize</span>
+                        <div class="space-y-2">
+                            <h4 id="comparison-explanation-title" class="font-semibold text-on-background">Penjelasan Hasil Evaluasi</h4>
+                            <p id="comparison-explanation-summary" class="text-sm text-on-surface-variant"></p>
+                            <ul id="comparison-explanation-points" class="list-disc pl-5 text-sm text-on-surface-variant space-y-1"></ul>
+                        </div>
+                    </div>
+                </div>
             </section>
 
             <!-- TAB 4: TINJAUAN DATASET -->
             <section id="tab-dataset" class="tab-content space-y-gutter hidden">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 mb-lg">
                     <div>
-                        <h2 class="font-display-lg text-display-lg text-on-background">Tinjauan Dataset</h2>
+                        <h2 class="font-display-lg-mobile md:font-display-lg text-display-lg-mobile md:text-display-lg text-on-background">Tinjauan Dataset</h2>
                         <p class="font-body-lg text-body-lg text-on-surface-variant">Laporan Ulasan Pelanggan Hasil Scraping Shopee</p>
                     </div>
-                    <button onclick="downloadCSV()" class="bg-primary text-on-primary px-5 py-2.5 rounded-lg font-label-sm text-label-sm font-bold shadow-sm hover:bg-primary-container transition-all flex items-center">
+                    <button onclick="downloadCSV()" class="w-full sm:w-auto bg-primary text-on-primary px-5 py-2.5 rounded-lg font-label-sm text-label-sm font-bold shadow-sm hover:bg-primary-container transition-all flex items-center justify-center">
                         <span class="material-symbols-outlined text-[18px] mr-2">file_download</span>
                         Unduh CSV Dataset
                     </button>
@@ -673,7 +761,7 @@
                 </div>
 
                 <!-- Filters & Search Bar -->
-                <div class="glass-panel rounded-xl p-md flex flex-wrap gap-md items-center justify-between">
+                <div class="glass-panel rounded-xl p-md flex flex-col lg:flex-row gap-md items-stretch lg:items-center justify-between">
                     <div class="flex items-center space-x-sm w-full md:w-72">
                         <div class="relative w-full">
                             <span class="material-symbols-outlined absolute left-3 top-1/2 transform -translate-y-1/2 text-on-surface-variant text-sm">search</span>
@@ -681,13 +769,13 @@
                         </div>
                     </div>
                     <!-- Filter Pills -->
-                    <div class="flex items-center space-x-2 bg-surface-container-lowest p-1 rounded-full border border-outline-variant/50">
+                    <div class="filter-scroll flex items-center space-x-2 bg-surface-container-lowest p-1 rounded-lg border border-outline-variant/50">
                         <button onclick="setSentimentFilter('All')" id="btn-filter-all" class="px-4 py-1.5 rounded-full bg-surface-container-high text-on-background font-label-sm text-label-sm font-semibold shadow-sm transition-all">Semua</button>
                         <button onclick="setSentimentFilter('Positif')" id="btn-filter-positive" class="px-4 py-1.5 rounded-full text-on-surface-variant hover:bg-surface-container-low font-label-sm text-label-sm font-medium transition-all">Positif</button>
                         <button onclick="setSentimentFilter('Netral')" id="btn-filter-neutral" class="px-4 py-1.5 rounded-full text-on-surface-variant hover:bg-surface-container-low font-label-sm text-label-sm font-medium transition-all">Netral</button>
                         <button onclick="setSentimentFilter('Negatif')" id="btn-filter-negative" class="px-4 py-1.5 rounded-full text-on-surface-variant hover:bg-surface-container-low font-label-sm text-label-sm font-medium transition-all">Negatif</button>
                     </div>
-                    <div class="flex items-center space-x-2 bg-surface-container-lowest p-1 rounded-full border border-outline-variant/50">
+                    <div class="filter-scroll flex items-center space-x-2 bg-surface-container-lowest p-1 rounded-lg border border-outline-variant/50">
                         <button onclick="setSubsetFilter('All')" id="btn-subset-all" class="px-4 py-1.5 rounded-full bg-surface-container-high text-on-background font-label-sm text-label-sm font-semibold shadow-sm transition-all">Semua Subset</button>
                         <button onclick="setSubsetFilter('Data Latih')" id="btn-subset-train" class="px-4 py-1.5 rounded-full text-on-surface-variant hover:bg-surface-container-low font-label-sm text-label-sm font-medium transition-all">Data Latih</button>
                         <button onclick="setSubsetFilter('Data Uji')" id="btn-subset-test" class="px-4 py-1.5 rounded-full text-on-surface-variant hover:bg-surface-container-low font-label-sm text-label-sm font-medium transition-all">Data Uji</button>
@@ -696,8 +784,11 @@
 
                 <!-- Tabel Ulasan -->
                 <div class="glass-panel rounded-xl overflow-hidden shadow-sm">
-                    <div class="overflow-x-auto text-sm">
-                        <table class="w-full text-left border-collapse">
+                    <div id="reviews-card-list" class="md:hidden divide-y divide-outline-variant/20">
+                        <!-- Kartu mobile dinamis dimasukkan di sini -->
+                    </div>
+                    <div class="hidden md:block responsive-table text-sm">
+                        <table class="w-full min-w-[980px] text-left border-collapse">
                             <thead>
                                 <tr class="bg-primary-fixed/20 border-b border-primary/10">
                                     <th class="py-4 px-md font-label-sm text-label-sm text-on-surface-variant font-semibold tracking-wider w-32">Nama Pengguna</th>
@@ -735,14 +826,15 @@
 
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
                     <!-- Panel Scraper Shopee (Spans 5 cols) -->
-                    <div class="lg:col-span-5 glass-card rounded-xl p-md flex flex-col h-full">
+                    <div class="lg:col-span-5 glass-card rounded-xl p-md flex flex-col h-full mobile-compact-card content-wrap">
                         <h3 class="font-headline-md text-headline-md text-primary mb-4 border-b border-primary/10 pb-2">Scraper Shopee</h3>
                         
                         <div class="space-y-4 flex-1">
                             <div>
                                 <label class="block text-sm font-medium text-on-surface-variant mb-1" for="shopee-url">URL atau ID Produk Shopee</label>
-                                <input id="shopee-url" class="w-full px-4 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none text-sm transition-all" placeholder="Masukkan link atau format: shopid.itemid" type="text" value="80775223.740957681">
-                                <p class="text-xs text-on-surface-variant mt-1">Isi link/ID produk Hanasui ToneUp Cream dari Shopee, lalu klik Mulai Ambil Ulasan.</p>
+                                <input id="shopee-url" class="w-full px-4 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none text-sm transition-all" placeholder="Masukkan link atau format: shopid.itemid" type="text" value="https://shopee.co.id/Hanasui-Glow-Expert-Night-Cream-New-Improved-Formula-Gel-Cream-Ringan-Kunci-Kelembaban-Mencerahkan-Menghaluskan-i.3948077.9447262304?extraParams=%7B%22display_model_id%22%3A55092245448%2C%22model_selection_logic%22%3A3%7D&sp_atk=be9620f9-8e18-474f-9ac2-9bf260b813b5&xptdk=be9620f9-8e18-474f-9ac2-9bf260b813b5">
+                                <p class="text-xs text-on-surface-variant mt-1">Isi link/ID produk Hanasui dari Shopee, lalu klik Mulai Ambil Ulasan.</p>
+                                <p id="product-source-status" class="text-xs text-primary mt-2 break-words">Sumber data belum tersedia.</p>
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-on-surface-variant mb-1" for="scrape-limit">Batas Jumlah Ulasan</label>
@@ -802,7 +894,7 @@
                     </div>
 
                     <!-- Live Sentiment Tester & NLP Visualizer (Spans 7 cols) -->
-                    <div class="lg:col-span-7 glass-card rounded-xl p-md flex flex-col h-full border-t-4 border-t-tertiary">
+                    <div class="lg:col-span-7 glass-card rounded-xl p-md flex flex-col h-full border-t-4 border-t-tertiary mobile-compact-card content-wrap">
                         <h3 class="font-headline-md text-headline-md text-tertiary mb-4 border-b border-primary/10 pb-2">Pengklasifikasi Sentimen & Alur NLP Langsung</h3>
                         
                         <div class="space-y-4">
@@ -810,23 +902,23 @@
                                 <label class="block text-sm font-medium text-on-surface-variant mb-1" for="test-text">Masukkan Kalimat Ulasan (Bahasa Indonesia)</label>
                                 <textarea id="test-text" rows="3" class="w-full px-4 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none text-sm transition-all" placeholder="Tulis ulasan produk di sini (contoh: 'Barang bagus banget pengiriman cepet moga cocok')"></textarea>
                             </div>
-                            <button onclick="testSentiment()" class="bg-tertiary text-on-tertiary px-6 py-2.5 rounded-lg font-label-sm text-label-sm font-bold shadow-sm hover:opacity-90 transition-opacity flex items-center gap-2">
+                            <button onclick="testSentiment()" class="w-full sm:w-auto bg-tertiary text-on-tertiary px-6 py-2.5 rounded-lg font-label-sm text-label-sm font-bold shadow-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2">
                                 <span class="material-symbols-outlined text-[20px]">psychology</span>
                                 Klasifikasikan Teks
                             </button>
 
                             <!-- Live Classifier Outputs -->
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-md pt-4">
-                                <div class="p-4 bg-primary-fixed/20 border border-primary/10 rounded-lg flex items-center justify-between">
-                                    <div>
+                                <div class="p-4 bg-primary-fixed/20 border border-primary/10 rounded-lg flex items-center justify-between gap-3 min-w-0">
+                                    <div class="min-w-0">
                                         <span class="block text-xs font-semibold text-primary uppercase tracking-wider">Prediksi Naive Bayes</span>
                                         <span id="output-nb-pred" class="text-xl font-bold text-on-background">-</span>
                                         <span id="output-nb-prob" class="block text-xs text-on-surface-variant mt-1">Probabilitas: -</span>
                                     </div>
                                     <span class="material-symbols-outlined text-primary text-[32px]">functions</span>
                                 </div>
-                                <div class="p-4 bg-tertiary-fixed/30 border border-tertiary/10 rounded-lg flex items-center justify-between">
-                                    <div>
+                                <div class="p-4 bg-tertiary-fixed/30 border border-tertiary/10 rounded-lg flex items-center justify-between gap-3 min-w-0">
+                                    <div class="min-w-0">
                                         <span class="block text-xs font-semibold text-tertiary uppercase tracking-wider">Prediksi KNN</span>
                                         <span id="output-knn-pred" class="text-xl font-bold text-on-background">-</span>
                                         <span id="output-knn-neighbors" class="block text-xs text-on-surface-variant mt-1">Tetangga: -</span>
@@ -946,8 +1038,8 @@
                         <div class="p-md border-b border-primary/10 bg-primary-fixed/20">
                             <h3 class="font-headline-md text-headline-md text-on-surface">Metrik Evaluasi</h3>
                         </div>
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left">
+                        <div class="responsive-table">
+                            <table class="w-full min-w-[560px] text-left">
                                 <thead class="bg-surface-container-low text-xs uppercase text-on-surface-variant">
                                     <tr><th class="p-3">Model</th><th class="p-3">Akurasi</th><th class="p-3">Presisi</th><th class="p-3">Recall</th><th class="p-3">F1</th></tr>
                                 </thead>
@@ -961,14 +1053,14 @@
                     <div class="glass-card rounded-xl p-md">
                         <h3 class="font-headline-md text-headline-md text-on-surface mb-4">Kesimpulan</h3>
                         <p id="report-summary" class="text-on-surface-variant leading-relaxed">Jalankan evaluasi model untuk melihat kesimpulan perbandingan Naive Bayes dan KNN.</p>
-                        <div class="mt-6 flex flex-wrap gap-3">
-                            <button onclick="downloadCSV()" class="bg-primary text-on-primary px-5 py-2.5 rounded-lg font-label-sm text-label-sm font-bold flex items-center">
+                        <div class="mt-6 flex flex-col sm:flex-row flex-wrap gap-3">
+                            <button onclick="downloadCSV()" class="w-full sm:w-auto bg-primary text-on-primary px-5 py-2.5 rounded-lg font-label-sm text-label-sm font-bold flex items-center justify-center">
                                 <span class="material-symbols-outlined text-[18px] mr-2">file_download</span> Export CSV
                             </button>
-                            <button onclick="exportReport()" class="border border-primary/20 text-primary px-5 py-2.5 rounded-lg font-label-sm text-label-sm font-bold flex items-center">
+                            <button onclick="exportReport()" class="w-full sm:w-auto border border-primary/20 text-primary px-5 py-2.5 rounded-lg font-label-sm text-label-sm font-bold flex items-center justify-center">
                                 <span class="material-symbols-outlined text-[18px] mr-2">print</span> Export PDF
                             </button>
-                            <button onclick="downloadBackendReport()" class="border border-tertiary/20 text-tertiary px-5 py-2.5 rounded-lg font-label-sm text-label-sm font-bold flex items-center">
+                            <button onclick="downloadBackendReport()" class="w-full sm:w-auto border border-tertiary/20 text-tertiary px-5 py-2.5 rounded-lg font-label-sm text-label-sm font-bold flex items-center justify-center">
                                 <span class="material-symbols-outlined text-[18px] mr-2">description</span> Unduh Ringkasan
                             </button>
                         </div>
@@ -978,12 +1070,12 @@
                     <div class="glass-card rounded-xl p-md">
                         <h3 class="font-headline-md text-headline-md text-primary mb-4">Confusion Matrix Asli Naive Bayes</h3>
                         <p class="text-sm text-on-surface-variant mb-3">Baris = aktual, kolom = prediksi. Urutan kelas: Negatif, Netral, Positif.</p>
-                        <pre id="report-nb-cm" class="font-data-mono text-data-mono bg-surface-container-low rounded-lg p-4 overflow-x-auto">-</pre>
+                        <pre id="report-nb-cm" class="font-data-mono text-data-mono bg-surface-container-low rounded-lg p-4 overflow-x-auto max-w-full">-</pre>
                     </div>
                     <div class="glass-card rounded-xl p-md">
                         <h3 class="font-headline-md text-headline-md text-tertiary mb-4">Confusion Matrix Asli KNN</h3>
                         <p class="text-sm text-on-surface-variant mb-3">Baris = aktual, kolom = prediksi. Urutan kelas: Negatif, Netral, Positif.</p>
-                        <pre id="report-knn-cm" class="font-data-mono text-data-mono bg-surface-container-low rounded-lg p-4 overflow-x-auto">-</pre>
+                        <pre id="report-knn-cm" class="font-data-mono text-data-mono bg-surface-container-low rounded-lg p-4 overflow-x-auto max-w-full">-</pre>
                     </div>
                 </div>
             </section>

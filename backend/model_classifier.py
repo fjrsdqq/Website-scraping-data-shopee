@@ -111,7 +111,8 @@ class SentimentClassifierPipeline:
             return {"error": "Dataset minimal harus memiliki lebih dari satu kelas sentimen."}
 
         test_size = 0.2 if len(training_df) >= 10 else 1
-        can_stratify = len(training_df) >= 10 and class_counts.min() >= 2
+        expected_test_count = int(np.ceil(len(training_df) * test_size)) if isinstance(test_size, float) else test_size
+        can_stratify = len(training_df) >= 10 and class_counts.min() >= 2 and expected_test_count >= len(class_counts)
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, test_size=test_size, random_state=42, stratify=y if can_stratify else None
         )

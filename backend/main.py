@@ -3,6 +3,8 @@ import sys
 import uvicorn
 import io
 import csv
+import re
+from urllib.parse import unquote, urlparse
 from datetime import datetime, timedelta
 
 # Menambahkan direktori root proyek ke sys.path agar modul backend dapat diimpor
@@ -15,6 +17,7 @@ if CURRENT_DIR not in sys.path:
     sys.path.append(CURRENT_DIR)
 
 import pandas as pd
+import numpy as np
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
@@ -24,12 +27,12 @@ from collections import Counter
 from sklearn.model_selection import train_test_split
 
 try:
-    from backend.scraper import scrape_shopee_reviews, generate_mock_reviews
+    from backend.scraper import scrape_shopee_reviews, generate_mock_reviews, extract_ids_from_url
     from backend.model_classifier import SentimentClassifierPipeline, map_rating_to_sentiment
     from backend.nlp_utils import preprocess_pipeline
 except ModuleNotFoundError:
     # Jika dijalankan dari dalam folder backend, import langsung tanpa prefix backend.
-    from scraper import scrape_shopee_reviews, generate_mock_reviews
+    from scraper import scrape_shopee_reviews, generate_mock_reviews, extract_ids_from_url
     from model_classifier import SentimentClassifierPipeline, map_rating_to_sentiment
     from nlp_utils import preprocess_pipeline
 
@@ -50,6 +53,7 @@ class AppState:
         self.reviews = []
         self.pipeline = SentimentClassifierPipeline()
         self.last_metrics = {}
+        self.product_source = {}
         self.load_defaults()
         
     def load_defaults(self):
@@ -57,6 +61,14 @@ class AppState:
         end_date = datetime.now().date()
         start_date = end_date - timedelta(days=730)
         self.reviews = generate_mock_reviews(150, is_serum=False, start_date=start_date.isoformat(), end_date=end_date.isoformat())
+        self.product_source = {
+            "source_type": "Dataset Default",
+            "product_name": "Hanasui ToneUp Cream",
+            "source_url": "",
+            "shop_id": "",
+            "item_id": "",
+            "note": "Dataset simulasi bawaan aplikasi untuk demonstrasi analisis sentimen."
+        }
         # Pre-train models on defaults
         df = self.pipeline.prepare_data(self.reviews)
         self.last_metrics = self.pipeline.train_and_evaluate(df)
@@ -111,7 +123,60 @@ def train_active_dataset(k: int = 5, metric: str = "cosine", weights: str = "uni
     state.last_metrics = metrics
     return metrics
 
-def build_dataset_explanation(reviews_df, source_label: str = "scraper") -> dict:
+def build_product_source_from_url(raw_url: str, product_hint: str = None) -> dict:
+    """Extracts readable product source metadata from a Shopee URL or shopid.itemid."""
+    raw_url = (raw_url or "").strip()
+    shop_id, item_id = extract_ids_from_url(raw_url)
+    product_name = ""
+
+    if raw_url.startswith("http://") or raw_url.startswith("https://"):
+        parsed = urlparse(raw_url)
+        path = unquote(parsed.path.strip("/"))
+        first_segment = path.split("/")[0] if path else ""
+        first_segment = re.sub(r"-i\.\d+\.\d+$", "", first_segment)
+        first_segment = re.sub(r"\.\d+\.\d+$", "", first_segment)
+        product_name = re.sub(r"[-_]+", " ", first_segment).strip()
+
+    if not product_name:
+        product_name = "Produk Shopee"
+    if product_hint and product_hint.lower() == "toneup" and product_name == "Produk Shopee":
+        product_name = "Hanasui ToneUp Cream"
+
+    return {
+        "source_type": "Shopee",
+        "product_name": product_name,
+        "source_url": raw_url,
+        "shop_id": shop_id or "",
+        "item_id": item_id or "",
+        "note": "Data ulasan diambil dari link atau ID produk Shopee yang dimasukkan user."
+    }
+
+def build_csv_source(filename: str = "") -> dict:
+    return {
+        "source_type": "Upload CSV",
+        "product_name": "Dataset CSV User",
+        "source_url": filename or "",
+        "shop_id": "",
+        "item_id": "",
+        "note": "Data ulasan berasal dari file CSV yang diunggah user."
+    }
+
+def format_source_description(source_info: dict = None) -> str:
+    source = source_info or getattr(state, "product_source", {}) or {}
+    source_type = source.get("source_type") or "Dataset"
+    product_name = source.get("product_name") or "produk yang dianalisis"
+    source_url = source.get("source_url") or ""
+    shop_id = source.get("shop_id") or ""
+    item_id = source.get("item_id") or ""
+
+    description = f"Sumber data: {source_type} untuk {product_name}"
+    if shop_id and item_id:
+        description += f" dari tautan Shopee yang dimasukkan user (shop_id {shop_id}, item_id {item_id})"
+    elif source_url:
+        description += f" dari {source_url}"
+    return description + "."
+
+def build_dataset_explanation(reviews_df, source_label: str = "scraper", source_info: dict = None) -> dict:
     """Builds a short admin-friendly explanation for the active review dataset."""
     if reviews_df.empty:
         return {
@@ -143,8 +208,10 @@ def build_dataset_explanation(reviews_df, source_label: str = "scraper") -> dict
         top_words = [word for word, _ in word_counts.most_common(5)]
 
     source_text = "hasil scraping Shopee" if source_label == "scraper" else "dataset aktif"
+    source_description = format_source_description(source_info)
     summary = (
         f"Eksekusi selesai. Sistem memuat {total} ulasan {source_text} dengan rata-rata rating {avg_rating}. "
+        f"{source_description} "
         f"Sentimen dominan adalah {dominant_sentiment} ({dominant_pct}% dari dataset), sehingga data ini dapat "
         f"dipakai untuk menjelaskan kecenderungan respons pelanggan secara ringkas."
     )
@@ -153,6 +220,7 @@ def build_dataset_explanation(reviews_df, source_label: str = "scraper") -> dict
     date_summary = build_date_summary(reviews_df)
 
     points = [
+        source_description,
         f"Distribusi sentimen: {pos} positif, {neu} netral, dan {neg} negatif.",
         f"Pembagian evaluasi: {split_summary['train_count']} data latih ({split_summary['train_pct']}%) dan {split_summary['test_count']} data uji ({split_summary['test_pct']}%).",
         f"Rating yang paling sering muncul adalah bintang {top_rating} sebanyak {top_rating_count} ulasan ({top_rating_pct}%).",
@@ -166,10 +234,97 @@ def build_dataset_explanation(reviews_df, source_label: str = "scraper") -> dict
     if top_words:
         points.append(f"Kata kunci yang sering muncul setelah preprocessing: {', '.join(top_words)}.")
 
+    explanation_title = "Penjelasan Hasil Scraper" if source_label == "scraper" else "Penjelasan Dataset Aktif"
     return {
-        "title": "Penjelasan Hasil Scraper",
+        "title": explanation_title,
         "summary": summary,
         "points": points
+    }
+
+def build_model_explanation(metrics: dict, source_label: str = "training", source_info: dict = None) -> dict:
+    """Builds a concise interpretation for model training/evaluation output."""
+    if not metrics or "nb_metrics" not in metrics or "knn_metrics" not in metrics:
+        return {
+            "title": "Penjelasan Evaluasi Model",
+            "summary": "Model belum menghasilkan metrik evaluasi yang dapat disimpulkan.",
+            "points": ["Pastikan dataset sudah tersedia dan model berhasil dilatih."]
+        }
+
+    nb = metrics["nb_metrics"]
+    knn = metrics["knn_metrics"]
+    comparison = metrics.get("comparison", {})
+    dataset = metrics.get("dataset", {})
+    best_model = comparison.get("best_model", "Tidak diketahui")
+    best_f1 = nb["f1_score"] if best_model == "Naive Bayes" else knn["f1_score"]
+    other_model = "KNN" if best_model == "Naive Bayes" else "Naive Bayes"
+    other_f1 = knn["f1_score"] if best_model == "Naive Bayes" else nb["f1_score"]
+    f1_gap = round(abs(best_f1 - other_f1), 3)
+    source_text = "training ulang" if source_label == "training" else "evaluasi model"
+    source_description = format_source_description(source_info)
+
+    summary = (
+        f"Hasil {source_text} menunjukkan model terbaik adalah {best_model} dengan F1-score {best_f1:.3f}. "
+        f"{source_description} "
+        f"Selisih F1 terhadap {other_model} adalah {f1_gap:.3f}, sehingga model ini menjadi rujukan utama "
+        f"untuk membaca performa pada dataset aktif."
+    )
+
+    points = [
+        source_description,
+        f"Data evaluasi memakai {metrics.get('train_count', 0)} data latih dan {metrics.get('test_count', 0)} data uji.",
+        f"Duplikasi yang dihapus sebelum training: {dataset.get('duplicate_count', 0)} dari {dataset.get('original_count', 0)} ulasan bersih.",
+        f"Naive Bayes: akurasi {nb['accuracy']:.3f}, presisi {nb['precision']:.3f}, recall {nb['recall']:.3f}, F1 {nb['f1_score']:.3f}.",
+        f"KNN: akurasi {knn['accuracy']:.3f}, presisi {knn['precision']:.3f}, recall {knn['recall']:.3f}, F1 {knn['f1_score']:.3f}.",
+        "Confusion matrix dibaca dengan baris sebagai label aktual dan kolom sebagai label prediksi untuk kelas Negatif, Netral, dan Positif.",
+        "Split dilakukan sebelum TF-IDF; TF-IDF hanya fit pada data latih agar evaluasi tidak bocor dari data uji."
+    ]
+
+    knn_params = metrics.get("knn_parameters", {})
+    if knn_params:
+        points.append(
+            f"Parameter KNN aktif: K={knn_params.get('k')}, metric={knn_params.get('metric')}, weights={knn_params.get('weights')}."
+        )
+
+    return {
+        "title": "Penjelasan Evaluasi Model",
+        "summary": summary,
+        "points": points
+    }
+
+def build_upload_explanation(total_rows: int, valid_rows: int, invalid_rows: int, metrics: dict, source_info: dict = None) -> dict:
+    model_explanation = build_model_explanation(metrics, "training", source_info)
+    valid_pct = round((valid_rows / total_rows) * 100, 1) if total_rows else 0
+    return {
+        "title": "Penjelasan Hasil Upload CSV",
+        "summary": (
+            f"Upload selesai. Sistem membaca {total_rows} baris CSV, memakai {valid_rows} baris valid "
+            f"({valid_pct}%), dan mengabaikan {invalid_rows} baris yang tidak sesuai format. "
+            f"{model_explanation['summary']}"
+        ),
+        "points": [
+            format_source_description(source_info),
+            "Baris valid harus memiliki tanggal, username, ulasan_asli, rating 1 sampai 5, dan sentimen.",
+            "Dataset aktif diganti dengan isi CSV valid, lalu model dilatih ulang otomatis.",
+            *model_explanation["points"]
+        ]
+    }
+
+def build_preprocess_explanation(text: str, prep: dict) -> dict:
+    final_terms = prep.get("final", "")
+    tokens = final_terms.split() if final_terms else []
+    return {
+        "title": "Penjelasan Hasil Preprocessing",
+        "summary": (
+            f"Teks diproses dari bentuk asli menjadi {len(tokens)} kata penting yang siap masuk TF-IDF. "
+            "Tahapan ini membantu model fokus pada kata bermakna dan mengurangi noise seperti simbol, slang, imbuhan, dan stopword."
+        ),
+        "points": [
+            f"Teks asli: \"{text}\"",
+            f"Hasil cleansing: {prep.get('cleaned') or '-'}",
+            f"Hasil normalisasi slang: {prep.get('normalized') or '-'}",
+            f"Hasil stemming: {prep.get('stemmed') or '-'}",
+            f"Token akhir: {', '.join(tokens) if tokens else 'tidak ada token bermakna'}."
+        ]
     }
 
 def get_split_indices(reviews_df) -> tuple:
@@ -182,8 +337,14 @@ def get_split_indices(reviews_df) -> tuple:
 
     y = training_df["sentiment"].tolist()
     class_counts = Counter(y)
-    can_stratify = len(class_counts) > 1 and len(training_df) >= 10 and min(class_counts.values()) >= 2
     test_size = 0.2 if len(training_df) >= 10 else 1
+    expected_test_count = int(np.ceil(len(training_df) * test_size)) if isinstance(test_size, float) else test_size
+    can_stratify = (
+        len(class_counts) > 1
+        and len(training_df) >= 10
+        and min(class_counts.values()) >= 2
+        and expected_test_count >= len(class_counts)
+    )
 
     train_idx, test_idx = train_test_split(
         training_df["source_index"].tolist(),
@@ -308,7 +469,8 @@ def get_dataset():
                     "month_count": 0,
                     "year_count": 0
                 }
-            }
+            },
+            "product_source": state.product_source
         }
         
     df = state.pipeline.prepare_data(state.reviews)
@@ -401,12 +563,14 @@ def get_dataset():
             "word_cloud": word_cloud,
             "split_summary": build_split_summary(df),
             "date_summary": build_date_summary(df)
-        }
+        },
+        "product_source": state.product_source
     }
 
 @app.post("/api/scrape")
 def scrape_reviews(req: ScrapeRequest):
     """Triggers scraping of Shopee product reviews and appends/replaces in state."""
+    state.product_source = build_product_source_from_url(req.url, req.product_hint)
     new_reviews = scrape_shopee_reviews(
         req.url,
         req.limit,
@@ -423,11 +587,14 @@ def scrape_reviews(req: ScrapeRequest):
     # Retrain pipeline on new dataset
     df = state.pipeline.prepare_data(state.reviews)
     state.last_metrics = state.pipeline.train_and_evaluate(df)
-    explanation = build_dataset_explanation(df, "scraper")
+    state.last_metrics["explanation"] = build_model_explanation(state.last_metrics, "training", state.product_source)
+    explanation = build_dataset_explanation(df, "scraper", state.product_source)
     
     return {
         "message": f"Berhasil mengambil {len(new_reviews)} ulasan dari Shopee.",
         "total_reviews": len(state.reviews),
+        "product_source": state.product_source,
+        "metrics": state.last_metrics,
         "explanation": explanation
     }
 
@@ -436,7 +603,9 @@ def train_models(req: TrainRequest):
     """Triggers model training and returns the NB and KNN comparison metrics."""
     df = state.pipeline.prepare_data(state.reviews)
     metrics = train_active_dataset(req.k, req.metric, req.weights)
-    metrics["explanation"] = build_dataset_explanation(df, "dataset aktif")
+    metrics["product_source"] = state.product_source
+    metrics["dataset_explanation"] = build_dataset_explanation(df, "dataset aktif", state.product_source)
+    metrics["explanation"] = build_model_explanation(metrics, "training", state.product_source)
     return metrics
 
 @app.post("/api/predict")
@@ -454,13 +623,32 @@ def clear_dataset():
     state.reviews = []
     state.pipeline = SentimentClassifierPipeline()
     state.last_metrics = {}
-    return {"message": "Dataset berhasil dikosongkan."}
+    state.product_source = {}
+    return {
+        "message": "Dataset berhasil dikosongkan.",
+        "explanation": {
+            "title": "Penjelasan Reset Dataset",
+            "summary": "Dataset aktif sudah kosong, sehingga dashboard, training, evaluasi, dan prediksi membutuhkan data baru sebelum dapat menghasilkan hasil analisis.",
+            "points": [
+                "Upload CSV atau jalankan scraper untuk mengisi ulang dataset.",
+                "Model lama direset agar tidak memakai hasil training dari dataset sebelumnya."
+            ]
+        }
+    }
 
 @app.post("/api/reset")
 def reset_to_defaults():
     """Resets the dataset to default ToneUp Cream reviews."""
     state.load_defaults()
-    return {"message": "Dataset berhasil di-reset ke ulasan default ToneUp Cream."}
+    df = state.pipeline.prepare_data(state.reviews)
+    state.last_metrics["product_source"] = state.product_source
+    state.last_metrics["explanation"] = build_model_explanation(state.last_metrics, "training", state.product_source)
+    return {
+        "message": "Dataset berhasil di-reset ke ulasan default ToneUp Cream.",
+        "product_source": state.product_source,
+        "explanation": build_dataset_explanation(df, "dataset aktif", state.product_source),
+        "metrics": state.last_metrics
+    }
 
 @app.post("/api/dataset/upload")
 async def upload_dataset(file: UploadFile = File(...)):
@@ -490,13 +678,18 @@ async def upload_dataset(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="Dataset valid minimal 5 baris.")
 
     state.reviews = valid_rows
+    state.product_source = build_csv_source(file.filename)
     metrics = train_active_dataset()
+    metrics["product_source"] = state.product_source
+    metrics["explanation"] = build_model_explanation(metrics, "training", state.product_source)
     return {
         "status": "success",
         "total_rows": int(len(df)),
         "valid_rows": len(valid_rows),
         "invalid_rows": invalid_rows,
-        "metrics": metrics
+        "product_source": state.product_source,
+        "metrics": metrics,
+        "explanation": build_upload_explanation(int(len(df)), len(valid_rows), invalid_rows, metrics, state.product_source)
     }
 
 @app.delete("/api/dataset/reset")
@@ -504,7 +697,19 @@ def reset_dataset_api():
     state.reviews = []
     state.pipeline = SentimentClassifierPipeline()
     state.last_metrics = {}
-    return {"status": "success", "message": "Dataset berhasil dikosongkan."}
+    state.product_source = {}
+    return {
+        "status": "success",
+        "message": "Dataset berhasil dikosongkan.",
+        "explanation": {
+            "title": "Penjelasan Reset Dataset",
+            "summary": "Dataset aktif sudah dikosongkan melalui endpoint PRD. Sistem siap menerima data baru dari scraper atau upload CSV.",
+            "points": [
+                "Training dan evaluasi akan gagal sampai ada minimal 5 ulasan valid dengan lebih dari satu kelas sentimen.",
+                "State model ikut direset agar hasil berikutnya murni berasal dari dataset baru."
+            ]
+        }
+    }
 
 @app.post("/api/scrape/shopee")
 def scrape_reviews_prd(req: ScrapeRequest):
@@ -525,8 +730,10 @@ def evaluate_models_prd():
         "train_count": metrics["train_count"],
         "test_count": metrics["test_count"],
         "dataset": metrics.get("dataset", {}),
+        "product_source": state.product_source,
         "evaluation_proof": metrics.get("evaluation_proof", {}),
-        "best_model": metrics["comparison"]["best_model"]
+        "best_model": metrics["comparison"]["best_model"],
+        "explanation": build_model_explanation(metrics, "evaluasi", state.product_source)
     }
 
 @app.post("/api/model/predict")
@@ -540,7 +747,8 @@ def preprocess_text(req: PredictRequest):
         "original_text": prep["raw"],
         "cleaned_text": prep["final"],
         "tokens": prep["final"].split(),
-        "stemmed_text": prep["stemmed"]
+        "stemmed_text": prep["stemmed"],
+        "explanation": build_preprocess_explanation(req.text, prep)
     }
 
 @app.get("/api/export/csv")
@@ -571,6 +779,7 @@ def export_report_api():
     metrics = state.last_metrics if state.last_metrics else {}
     lines = [
         "Laporan Analisis Sentimen Ulasan Produk Hanasui ToneUp Cream Shopee",
+        format_source_description(state.product_source),
         f"Jumlah dataset: {len(df)}",
         f"Jumlah data unik untuk training: {metrics.get('dataset', {}).get('deduplicated_count', '-')}",
         f"Duplikasi ulasan yang dihapus sebelum training: {metrics.get('dataset', {}).get('duplicate_count', '-')}",
@@ -580,6 +789,8 @@ def export_report_api():
         "Metode: preprocessing Bahasa Indonesia, hapus duplikasi, train-test split 80/20, TF-IDF fit pada data latih, Multinomial Naive Bayes, dan KNN.",
     ]
     if metrics and "nb_metrics" in metrics:
+        explanation = build_model_explanation(metrics, "evaluasi", state.product_source)
+        lines.append(f"Kesimpulan: {explanation['summary']}")
         lines.append(f"Naive Bayes accuracy: {metrics['nb_metrics']['accuracy']}")
         lines.append(f"KNN accuracy: {metrics['knn_metrics']['accuracy']}")
         lines.append(f"Confusion matrix Naive Bayes (baris aktual Negatif/Netral/Positif, kolom prediksi Negatif/Netral/Positif): {metrics['nb_metrics']['confusion_matrix']}")
